@@ -4,8 +4,8 @@ import type { components } from '@/lib/api/schema'
 type S = components['schemas']
 
 /**
- * A stand-in for the server's calculator, good enough to drive the UI: GST 18% on
- * items and charges, CGST/SGST inside the state, rounding to the rupee, stock warnings
+ * A stand-in for the server's calculator, good enough to drive the UI: no GST on Cash
+ * bills; on Account bills GST at the item's rate and 18% on charges, CGST/SGST inside the state, rounding to the rupee, stock warnings
  * when a Cash line needs more than its location has.
  */
 /** Where the calculator looks up items, parties, locations and units (the demo store, or the fixtures). */
@@ -14,14 +14,16 @@ export type Source = Pick<typeof data, 'items' | 'parties' | 'locations' | 'unit
 export function calculate(input: S['BillInput'], src: Source = data) {
   const f = (n: number) => n.toFixed(2)
   const interstate = input.place_of_supply !== data.settings.state_code
+  // Cash bills carry no GST: the rate entered is the final price.
+  const taxFree = input.bill_type === 'cash'
   const lines = input.lines.map((l, i) => {
     const item = src.items.find((x) => x.id === l.item_id)!
     const factor = Number(item.units?.find((u) => u.unit_id === l.unit_id)?.factor_to_base ?? 1)
     let taxable = Number(l.qty) * Number(l.rate)
     if (l.discount_pct) taxable *= 1 - Number(l.discount_pct) / 100
     if (l.discount_amt) taxable -= Number(l.discount_amt)
-    const rate = Number(item.gst_rate)
-    const gst = (taxable * rate) / 100
+    const gstRate = taxFree ? '0' : item.gst_rate
+    const gst = (taxable * Number(gstRate)) / 100
     return {
       line_no: i + 1,
       item_id: l.item_id,
@@ -32,7 +34,7 @@ export function calculate(input: S['BillInput'], src: Source = data) {
       rate: l.rate,
       base_qty: String(Number(l.qty) * factor),
       taxable_value: f(taxable),
-      gst_rate: item.gst_rate,
+      gst_rate: gstRate as S['GstRate'],
       cgst: f(interstate ? 0 : gst / 2),
       sgst: f(interstate ? 0 : gst / 2),
       igst: f(interstate ? gst : 0),
@@ -50,8 +52,10 @@ export function calculate(input: S['BillInput'], src: Source = data) {
   const groups = new Map<string, number>()
   for (const l of lines)
     groups.set(l.gst_rate, (groups.get(l.gst_rate) ?? 0) + Number(l.taxable_value))
-  for (const c of input.charges ?? [])
-    groups.set(c.gst_rate ?? '18', (groups.get(c.gst_rate ?? '18') ?? 0) + Number(c.amount))
+  for (const c of input.charges ?? []) {
+    const r = taxFree ? '0' : (c.gst_rate ?? '18')
+    groups.set(r, (groups.get(r) ?? 0) + Number(c.amount))
+  }
   const first = [...groups.keys()][0]
   if (first) groups.set(first, groups.get(first)! - discount)
   const byRate = [...groups].map(([r, t]) => ({
@@ -117,6 +121,8 @@ export function calculate(input: S['BillInput'], src: Source = data) {
   }
 }
 
+const taxFreeBill = (input: S['BillInput']) => input.bill_type === 'cash'
+
 /** A saved bill built from a create/update body, the way the server would return it. */
 export function billFrom(
   input: S['BillInput'],
@@ -138,11 +144,14 @@ export function billFrom(
       party_id: party?.id ?? null,
       name: party?.name ?? input.customer.walk_in_name,
       gstin: party?.gstin ?? null,
-      address: party?.billing_address ?? null,
+      address: input.customer.billing_address || party?.billing_address || null,
+      mobile: input.customer.mobile || party?.mobile || null,
+      site_address: input.customer.site_address || null,
     },
     place_of_supply: input.place_of_supply,
     is_interstate: input.place_of_supply !== '29',
     vehicle_no: input.vehicle_no ?? null,
+    notes: input.notes || null,
     affects_stock: input.bill_type === 'cash',
     posts_to_ledger: true,
     lines: c.lines.map((l) => ({
@@ -154,7 +163,7 @@ export function billFrom(
     charges: [],
     totals: c.totals,
     payments: [],
-    einvoice: { status: party?.gstin ? 'pending' : 'not_required' },
+    einvoice: { status: party?.gstin && !taxFreeBill(input) ? 'pending' : 'not_required' },
     allowed_actions: draft
       ? []
       : ['print', 'share', 'record_payment', 'create_return', 'copy_to_account', 'edit', 'cancel'],

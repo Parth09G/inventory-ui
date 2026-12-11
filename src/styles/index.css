@@ -149,3 +149,14 @@
   font-size: 13px;
   letter-spacing: 0;
 }
+
+/* Browser print (bill Print button, transfer notes): A4 with modest margins. */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+@media print {
+  body {
+    background: white;
+  }
+}

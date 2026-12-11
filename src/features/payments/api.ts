@@ -61,10 +61,3 @@ export function useCancelPayment() {
     onSuccess: invalidate,
   })
 }
-
-export function useReceipt() {
-  return useMutation({
-    mutationFn: (id: number) =>
-      call(api.GET('/payments/{id}/receipt', { params: { path: { id } } })),
-  })
-}

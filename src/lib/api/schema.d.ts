@@ -513,26 +513,6 @@ export interface paths {
         patch: operations["updateCategoryAttribute"];
         trace?: never;
     };
-    "/categories/{id}/import-template": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Excel template whose columns follow this category's attributes
-         * @description Super Admin and Admin.
-         */
-        get: operations["getItemImportTemplate"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/items": {
         parameters: {
             query?: never;
@@ -643,26 +623,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/items/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Bulk import items from Excel (async)
-         * @description Super Admin and Admin.
-         */
-        post: operations["importItems"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/parties": {
         parameters: {
             query?: never;
@@ -743,26 +703,6 @@ export interface paths {
          * @description Super Admin and Admin.
          */
         get: operations["getPartyLedger"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/parties/{id}/statement": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Statement of account PDF (signed download link)
-         * @description Super Admin and Admin.
-         */
-        get: operations["getPartyStatement"];
         put?: never;
         post?: never;
         delete?: never;
@@ -929,46 +869,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/bills/{id}/pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Invoice PDF (signed link; regenerated after edits)
-         * @description Super Admin and Admin.
-         */
-        get: operations["getBillPdf"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/bills/{id}/share": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * WhatsApp share link with PDF URL and message text
-         * @description Super Admin and Admin.
-         */
-        post: operations["shareBill"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/bills/{id}/einvoice": {
         parameters: {
             query?: never;
@@ -1113,26 +1013,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/payments/{id}/receipt": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Receipt PDF (signed link)
-         * @description Super Admin and Admin.
-         */
-        get: operations["getReceiptPdf"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/returns": {
         parameters: {
             query?: never;
@@ -1211,26 +1091,6 @@ export interface paths {
          * @description **Super Admin only.**
          */
         post: operations["rejectReturn"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/returns/{id}/pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Credit note PDF (signed link)
-         * @description Super Admin and Admin.
-         */
-        get: operations["getReturnPdf"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1559,7 +1419,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Run a report as JSON, or download as Excel/PDF
+         * Run a report as JSON, or download it as Excel
          * @description Super Admin and Admin.
          */
         get: operations["runReport"];
@@ -1681,7 +1541,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Export vouchers/masters to Tally XML (incremental by default)
+         * Export vouchers/masters to Tally XML (incremental by default), returned as a download
          * @description Super Admin and Admin.
          */
         post: operations["createTallyExport"];
@@ -1819,21 +1679,14 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "item_import" | "tally_import" | "tally_export" | "report_export" | "einvoice";
+            kind: "tally_import" | "einvoice";
             /** @enum {string} */
             status: "queued" | "running" | "succeeded" | "failed";
             progress?: number;
-            result_url?: string | null;
             error?: string | null;
             /** Format: date-time */
             created_at?: string;
             finished_at?: string | null;
-        };
-        SignedUrl: {
-            /** Format: uri */
-            url: string;
-            /** Format: date-time */
-            expires_at: string;
         };
         User: {
             /** Format: uuid */
@@ -2195,7 +2048,10 @@ export interface components {
             site_address?: string;
         };
         BillInput: {
-            /** @enum {string} */
+            /**
+             * @description cash = tax-free cash memo (no GST; the rate is the final price, never e-invoiced). account = tax invoice with GST.
+             * @enum {string}
+             */
             bill_type: "cash" | "account";
             /**
              * @description active = save and post
@@ -2311,6 +2167,7 @@ export interface components {
             account_copy_id?: components["schemas"]["Id"] | null;
             version?: number;
             created_by_name?: string;
+            notes?: string | null;
         };
         Bill: {
             id: components["schemas"]["Id"];
@@ -2427,6 +2284,7 @@ export interface components {
             cheque_status?: ("pending" | "cleared" | "bounced") | null;
             /** @enum {string} */
             status?: "active" | "cancelled";
+            notes?: string | null;
             allocations?: {
                 ref_type?: string;
                 ref_id?: components["schemas"]["Id"];
@@ -3686,30 +3544,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    getItemImportTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["IdPath"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Excel file */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     listItems: {
         parameters: {
             query?: {
@@ -3913,37 +3747,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    importItems: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file: string;
-                    category_id: components["schemas"]["Id"];
-                    dry_run?: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description Accepted; poll /jobs/{id} */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Job"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthenticated"];
-        };
-    };
     listParties: {
         parameters: {
             query?: {
@@ -4102,33 +3905,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ledger"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getPartyStatement: {
-        parameters: {
-            query?: {
-                from?: components["parameters"]["From"];
-                to?: components["parameters"]["To"];
-            };
-            header?: never;
-            path: {
-                id: components["parameters"]["IdPath"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignedUrl"];
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -4474,61 +4250,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    getBillPdf: {
-        parameters: {
-            query?: {
-                copy?: "original" | "duplicate" | "triplicate";
-            };
-            header?: never;
-            path: {
-                id: components["parameters"]["IdPath"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignedUrl"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    shareBill: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["IdPath"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uri */
-                        whatsapp_url?: string;
-                        /** Format: uri */
-                        pdf_url?: string;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     generateEInvoice: {
         parameters: {
             query?: never;
@@ -4775,30 +4496,6 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
-    getReceiptPdf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["IdPath"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignedUrl"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     listReturns: {
         parameters: {
             query?: {
@@ -4939,30 +4636,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-        };
-    };
-    getReturnPdf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["IdPath"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SignedUrl"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["NotFound"];
         };
     };
     listPurchases: {
@@ -5471,8 +5144,8 @@ export interface operations {
                 location_id?: components["parameters"]["LocationId"];
                 category_id?: components["schemas"]["Id"];
                 party_id?: components["parameters"]["PartyId"];
-                /** @description json returns rows; xlsx/pdf return a signed link, or 202 + job for large ranges */
-                format?: "json" | "xlsx" | "pdf";
+                /** @description json returns rows; xlsx returns the workbook as a download (nothing is stored). For PDF, print the report from the browser. */
+                format?: "json" | "xlsx";
                 page?: components["parameters"]["Page"];
                 page_size?: components["parameters"]["PageSize"];
             };
@@ -5484,12 +5157,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Rows (json) or signed link (xlsx/pdf) */
+            /** @description Rows (json) or the Excel workbook (xlsx) */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                     "application/json": {
                         columns?: {
                             key?: string;
@@ -5504,18 +5178,10 @@ export interface operations {
                             [key: string]: unknown;
                         };
                         meta?: components["schemas"]["PageMeta"];
-                    } | components["schemas"]["SignedUrl"];
+                    };
                 };
             };
-            /** @description Large export queued */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Job"];
-                };
-            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
         };
     };
@@ -5673,17 +5339,18 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Export running */
-            202: {
+            /** @description The Tally XML file (not stored; the sync record keeps what was exported) */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Job"];
+                    "application/xml": string;
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            409: components["responses"]["Conflict"];
         };
     };
     listTallySyncs: {

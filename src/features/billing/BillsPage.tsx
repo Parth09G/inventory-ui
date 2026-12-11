@@ -81,6 +81,16 @@ const columns: Column<BillSummary>[] = [
     mobile: 'meta',
   },
   {
+    id: 'notes',
+    header: 'Notes',
+    cell: (b) =>
+      b.notes ? (
+        <span className="block max-w-56 truncate text-ink-muted" title={b.notes}>
+          {b.notes}
+        </span>
+      ) : null,
+  },
+  {
     id: 'by',
     header: 'By',
     defaultHidden: true,

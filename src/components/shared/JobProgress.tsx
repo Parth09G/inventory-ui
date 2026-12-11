@@ -1,11 +1,8 @@
-import { Download } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
 import { useJob, type Job } from '@/hooks/useJob'
-import { openSignedUrl } from '@/lib/download'
 import { StatusBadge } from './StatusBadge'
 
-/** Live status of a background job, with the result download when there is one. */
+/** Live status of a background job. */
 export function JobProgress({ job, done }: { job: Job; done?: (job: Job) => ReactNode }) {
   const { data = job } = useJob(job.id, job)
   const running = data.status === 'queued' || data.status === 'running'
@@ -32,14 +29,7 @@ export function JobProgress({ job, done }: { job: Job; done?: (job: Job) => Reac
       )}
       {data.status === 'failed' && <p className="text-danger">{data.error ?? 'The job failed.'}</p>}
       {data.status === 'succeeded' && (
-        <div className="flex flex-wrap items-center gap-3">
-          {done?.(data)}
-          {data.result_url && (
-            <Button variant="outline" size="sm" onClick={() => openSignedUrl(data.result_url!)}>
-              <Download className="size-4" /> Download result
-            </Button>
-          )}
-        </div>
+        <div className="flex flex-wrap items-center gap-3">{done?.(data)}</div>
       )}
     </div>
   )

@@ -12,13 +12,15 @@ const KIND: Record<ChargeValues['kind'], string> = {
   other: 'Other',
 }
 
-/** Labour, transport and other charges, each with its own GST (FR-BL-04). */
+/** Labour, transport and other charges, each with its own GST (FR-BL-04). Cash bills carry no GST. */
 export function ChargesSection({
   form,
   defaultGst,
+  taxFree,
 }: {
   form: UseFormReturn<BillFormValues>
   defaultGst: string
+  taxFree?: boolean
 }) {
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'charges' })
   const e = form.formState.errors
@@ -37,7 +39,11 @@ export function ChargesSection({
       {fields.map((f, i) => (
         <div
           key={f.id}
-          className="grid grid-cols-[6rem_1fr_7rem_5.5rem_auto] items-start gap-1.5 max-sm:grid-cols-[1fr_7rem_auto]"
+          className={
+            taxFree
+              ? 'grid grid-cols-[6rem_1fr_7rem_auto] items-start gap-1.5 max-sm:grid-cols-[1fr_7rem_auto]'
+              : 'grid grid-cols-[6rem_1fr_7rem_5.5rem_auto] items-start gap-1.5 max-sm:grid-cols-[1fr_7rem_auto]'
+          }
         >
           <span className="pt-1.5 text-sm font-medium max-sm:col-span-3">{KIND[f.kind]}</span>
           <Input
@@ -61,10 +67,12 @@ export function ChargesSection({
               />
             )}
           />
-          <GstRateSelect
-            aria-label={`${KIND[f.kind]} GST`}
-            {...form.register(`charges.${i}.gst_rate`)}
-          />
+          {!taxFree && (
+            <GstRateSelect
+              aria-label={`${KIND[f.kind]} GST`}
+              {...form.register(`charges.${i}.gst_rate`)}
+            />
+          )}
           <Button
             type="button"
             variant="ghost"

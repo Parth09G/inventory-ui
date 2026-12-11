@@ -26,7 +26,6 @@ import { Route as AppBillsIndexRouteImport } from './routes/_app/bills/index'
 import { Route as AppBillsNewRouteImport } from './routes/_app/bills/new'
 import { Route as AppCatalogueUnitsRouteImport } from './routes/_app/catalogue/units'
 import { Route as AppInventoryIndexRouteImport } from './routes/_app/inventory/index'
-import { Route as AppItemsImportRouteImport } from './routes/_app/items/import'
 import { Route as AppItemsNewRouteImport } from './routes/_app/items/new'
 import { Route as AppPartiesIndexRouteImport } from './routes/_app/parties/index'
 import { Route as AppPartiesNewRouteImport } from './routes/_app/parties/new'
@@ -139,11 +138,6 @@ const AppCatalogueUnitsRoute = AppCatalogueUnitsRouteImport.update({
 const AppInventoryIndexRoute = AppInventoryIndexRouteImport.update({
   id: '/inventory/',
   path: '/inventory/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppItemsImportRoute = AppItemsImportRouteImport.update({
-  id: '/items/import',
-  path: '/items/import',
   getParentRoute: () => AppRoute,
 } as any)
 const AppItemsNewRoute = AppItemsNewRouteImport.update({
@@ -313,7 +307,6 @@ export interface FileRoutesByFullPath {
   '/adjustments/new': typeof AppAdjustmentsNewRoute
   '/bills/new': typeof AppBillsNewRoute
   '/catalogue/units': typeof AppCatalogueUnitsRoute
-  '/items/import': typeof AppItemsImportRoute
   '/items/new': typeof AppItemsNewRoute
   '/parties/new': typeof AppPartiesNewRoute
   '/payments/$id': typeof AppPaymentsIdRoute
@@ -361,7 +354,6 @@ export interface FileRoutesByTo {
   '/adjustments/new': typeof AppAdjustmentsNewRoute
   '/bills/new': typeof AppBillsNewRoute
   '/catalogue/units': typeof AppCatalogueUnitsRoute
-  '/items/import': typeof AppItemsImportRoute
   '/items/new': typeof AppItemsNewRoute
   '/parties/new': typeof AppPartiesNewRoute
   '/payments/$id': typeof AppPaymentsIdRoute
@@ -412,7 +404,6 @@ export interface FileRoutesById {
   '/_app/adjustments/new': typeof AppAdjustmentsNewRoute
   '/_app/bills/new': typeof AppBillsNewRoute
   '/_app/catalogue/units': typeof AppCatalogueUnitsRoute
-  '/_app/items/import': typeof AppItemsImportRoute
   '/_app/items/new': typeof AppItemsNewRoute
   '/_app/parties/new': typeof AppPartiesNewRoute
   '/_app/payments/$id': typeof AppPaymentsIdRoute
@@ -462,7 +453,6 @@ export interface FileRouteTypes {
     | '/adjustments/new'
     | '/bills/new'
     | '/catalogue/units'
-    | '/items/import'
     | '/items/new'
     | '/parties/new'
     | '/payments/$id'
@@ -510,7 +500,6 @@ export interface FileRouteTypes {
     | '/adjustments/new'
     | '/bills/new'
     | '/catalogue/units'
-    | '/items/import'
     | '/items/new'
     | '/parties/new'
     | '/payments/$id'
@@ -560,7 +549,6 @@ export interface FileRouteTypes {
     | '/_app/adjustments/new'
     | '/_app/bills/new'
     | '/_app/catalogue/units'
-    | '/_app/items/import'
     | '/_app/items/new'
     | '/_app/parties/new'
     | '/_app/payments/$id'
@@ -720,13 +708,6 @@ declare module '@tanstack/react-router' {
       path: '/inventory'
       fullPath: '/inventory/'
       preLoaderRoute: typeof AppInventoryIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/items/import': {
-      id: '/_app/items/import'
-      path: '/items/import'
-      fullPath: '/items/import'
-      preLoaderRoute: typeof AppItemsImportRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/items/new': {
@@ -952,7 +933,6 @@ interface AppRouteChildren {
   AppAdjustmentsNewRoute: typeof AppAdjustmentsNewRoute
   AppBillsNewRoute: typeof AppBillsNewRoute
   AppCatalogueUnitsRoute: typeof AppCatalogueUnitsRoute
-  AppItemsImportRoute: typeof AppItemsImportRoute
   AppItemsNewRoute: typeof AppItemsNewRoute
   AppPartiesNewRoute: typeof AppPartiesNewRoute
   AppPaymentsIdRoute: typeof AppPaymentsIdRoute
@@ -998,7 +978,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppAdjustmentsNewRoute: AppAdjustmentsNewRoute,
   AppBillsNewRoute: AppBillsNewRoute,
   AppCatalogueUnitsRoute: AppCatalogueUnitsRoute,
-  AppItemsImportRoute: AppItemsImportRoute,
   AppItemsNewRoute: AppItemsNewRoute,
   AppPartiesNewRoute: AppPartiesNewRoute,
   AppPaymentsIdRoute: AppPaymentsIdRoute,

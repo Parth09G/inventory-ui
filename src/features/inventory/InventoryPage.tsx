@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
-import { Plus, Upload } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { DataTable, type Column } from '@/components/shared/DataTable'
 import { FilterBar, FilterSelect, SearchInput } from '@/components/shared/FilterBar'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -143,11 +143,6 @@ export function InventoryPage() {
         actions={
           canManage && (
             <>
-              <Button variant="outline" asChild>
-                <Link to="/items/import">
-                  <Upload className="size-4" /> Import
-                </Link>
-              </Button>
               <Button asChild>
                 <Link to="/items/new" search={{ category_id: search.category_id }}>
                   <Plus className="size-4" /> New item

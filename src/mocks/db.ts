@@ -508,6 +508,7 @@ export function summarize(b: S['Bill']): S['BillSummary'] {
     account_copy_id: b.account_copy?.id ?? null,
     version: b.version,
     created_by_name: b.created_by_name,
+    notes: b.notes ?? null,
   }
 }
 

@@ -1,4 +1,4 @@
-import { file, problem } from './support/mock-api'
+import { problem } from './support/mock-api'
 import { data, expect, test } from './support/test'
 import type { S } from './support/types'
 
@@ -198,51 +198,4 @@ test.describe('items (#20, #21)', () => {
     await expect(page.getByRole('button', { name: 'Deactivate' })).toHaveCount(0)
     void mock
   })
-})
-
-test('item import: template download, upload and job progress (#22)', async ({
-  page,
-  mock,
-  signIn,
-}) => {
-  await signIn()
-  let polls = 0
-  mock
-    .on('get', '/categories', data.categories)
-    .on(
-      'get',
-      '/categories/{id}/import-template',
-      file('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'PK-xlsx'),
-    )
-    .on('post', '/items/import', {
-      id: 'job-1',
-      kind: 'item_import',
-      status: 'queued',
-      progress: 0,
-    })
-    .on('get', '/jobs/{id}', () => {
-      polls++
-      return polls < 2
-        ? { id: 'job-1', kind: 'item_import' as const, status: 'running' as const, progress: 60 }
-        : { id: 'job-1', kind: 'item_import' as const, status: 'succeeded' as const, progress: 100 }
-    })
-    .on('get', '/items', data.page(data.items))
-  await page.goto('/items/import')
-  await page.getByLabel('Category').selectOption({ label: 'Steel' })
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download template' }).click()
-  expect((await download).suggestedFilename()).toBe('Steel import template.xlsx')
-
-  await page.getByLabel('Excel file (.xlsx)').setInputFiles({
-    name: 'steel.xlsx',
-    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    buffer: Buffer.from('PK-filled'),
-  })
-  await page.getByRole('button', { name: 'Import items' }).click()
-  await expect(page.getByText('Import finished.')).toBeVisible({ timeout: 10_000 })
-  const upload = mock.calls('POST', '/items/import')[0]!
-  expect(upload.headers['content-type']).toMatch(/multipart\/form-data/)
-  expect(String(upload.body)).toContain('name="category_id"')
-  await page.getByRole('link', { name: 'Check the Steel items' }).click()
-  await expect(page).toHaveURL(/\/inventory\?category_id=2/)
 })

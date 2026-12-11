@@ -291,7 +291,7 @@ export function BillEditor({
             )}
           </div>
           <section className="grid gap-3 rounded-lg border bg-surface p-4">
-            <ChargesSection form={form} defaultGst={defaultChargeGst} />
+            <ChargesSection form={form} defaultGst={defaultChargeGst} taxFree={isCash} />
             <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
               <Field label="Bill discount ₹" error={form.formState.errors.bill_discount?.message}>
                 <Controller
@@ -315,7 +315,12 @@ export function BillEditor({
         </div>
 
         <aside className="grid items-start gap-4 lg:grid-cols-3 2xl:sticky 2xl:top-16 2xl:grid-cols-1">
-          <TotalsPanel calc={calc.result} updating={calc.updating} error={calc.error} />
+          <TotalsPanel
+            calc={calc.result}
+            updating={calc.updating}
+            error={calc.error}
+            taxFree={isCash}
+          />
           {!bill?.source_bill && (
             <section aria-label="Payments" className="grid gap-2 rounded-lg border bg-surface p-4">
               <div className="flex items-center justify-between gap-2">

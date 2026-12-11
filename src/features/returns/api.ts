@@ -66,9 +66,3 @@ export function useRejectReturn() {
     onSuccess: invalidate,
   })
 }
-
-export function useCreditNotePdf() {
-  return useMutation({
-    mutationFn: (id: number) => call(api.GET('/returns/{id}/pdf', { params: { path: { id } } })),
-  })
-}

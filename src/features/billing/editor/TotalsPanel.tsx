@@ -5,15 +5,17 @@ import { isZero } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { CalcResult } from '../api'
 
-/** Server totals only (D-07, D-09); dimmed while a newer calculation runs. */
+/** Server totals only (D-07, D-09); dimmed while a newer calculation runs. Cash bills show no GST. */
 export function TotalsPanel({
   calc,
   updating,
   error,
+  taxFree,
 }: {
   calc: CalcResult | undefined
   updating: boolean
   error: unknown
+  taxFree?: boolean
 }) {
   const t = calc?.totals
   const row = (
@@ -58,19 +60,20 @@ export function TotalsPanel({
           {row('Items', t.items_taxable)}
           {row('Charges', t.charges_taxable)}
           {row('Bill discount', t.bill_discount, { neg: true })}
-          {row('Taxable value', t.taxable_total, { strong: true })}
-          {t.tax_by_rate?.map((r) => (
-            <div key={r.gst_rate} className="grid gap-1">
-              {r.igst && !isZero(r.igst) ? (
-                row(`IGST on ${r.gst_rate}%`, r.igst)
-              ) : (
-                <>
-                  {row(`CGST on ${r.gst_rate}%`, r.cgst)}
-                  {row(`SGST on ${r.gst_rate}%`, r.sgst)}
-                </>
-              )}
-            </div>
-          ))}
+          {row(taxFree ? 'Sub total' : 'Taxable value', t.taxable_total, { strong: true })}
+          {!taxFree &&
+            t.tax_by_rate?.map((r) => (
+              <div key={r.gst_rate} className="grid gap-1">
+                {r.igst && !isZero(r.igst) ? (
+                  row(`IGST on ${r.gst_rate}%`, r.igst)
+                ) : (
+                  <>
+                    {row(`CGST on ${r.gst_rate}%`, r.cgst)}
+                    {row(`SGST on ${r.gst_rate}%`, r.sgst)}
+                  </>
+                )}
+              </div>
+            ))}
           {row('Round off', t.round_off)}
           <div className="mt-1 flex items-baseline justify-between gap-4 border-t pt-2">
             <dt className="font-medium">Grand total</dt>

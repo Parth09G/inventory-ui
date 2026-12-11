@@ -108,12 +108,12 @@ test.describe('bill editor (#7)', () => {
     await page.keyboard.press('Enter')
     await expect(page.getByRole('combobox', { name: 'Line 2 item' })).toBeFocused()
 
-    await expect(page.getByTestId('grand-total')).toHaveText('₹ 8,083.00')
+    await expect(page.getByTestId('grand-total')).toHaveText('₹ 6,850.00') // Cash bill: no GST
     await expect(page.getByRole('region', { name: 'What saving will do' })).toContainText(
       'Stock out: 100 kg JSW 12 mm from Shop',
     )
     await page.getByRole('button', { name: 'Paid in full' }).click()
-    await expect(page.getByLabel('Payment 1 amount')).toHaveValue('8083.00')
+    await expect(page.getByLabel('Payment 1 amount')).toHaveValue('6850.00')
     await expect(page.getByRole('region', { name: 'What saving will do' })).toContainText(
       'Paid in full',
     )
@@ -129,8 +129,8 @@ test.describe('bill editor (#7)', () => {
       customer: { party_id: 7, gstin: '29ABCDE1234F1Z5' },
       place_of_supply: '29',
       lines: [{ item_id: 41, location_id: 1, qty: '100', unit_id: 2, rate: '68.5' }],
-      payments: [{ mode: 'cash', amount: '8083.00' }],
-      expected_total: '8083.00',
+      payments: [{ mode: 'cash', amount: '6850.00' }],
+      expected_total: '6850.00',
     })
   })
 
@@ -340,7 +340,7 @@ test.describe('bill editor (#7)', () => {
     await expect(page.getByRole('list', { name: 'Bill lines' })).toContainText(
       '100 kg × ₹ 68.5 · Shop',
     )
-    await expect(page.getByText('₹ 8,083.00').first()).toBeVisible()
+    await expect(page.getByText('₹ 6,850.00').first()).toBeVisible()
     await page.getByRole('button', { name: 'Save Cash bill' }).click()
     await expect(page).toHaveURL(/\/bills\/1052$/)
   })

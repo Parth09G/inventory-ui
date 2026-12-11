@@ -361,7 +361,8 @@ function ItemForm({ category, item }: { category: Category; item?: Item }) {
               </tbody>
             </table>
             <p className="text-sm text-ink-muted">
-              Later changes to stock go through purchases or adjustments.
+              Only for stock already on hand. Leave it empty if you will record a purchase for this
+              stock, or it will be counted twice. Later changes go through purchases or adjustments.
             </p>
           </div>
         )}

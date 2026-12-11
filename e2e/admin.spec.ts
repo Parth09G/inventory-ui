@@ -1,4 +1,4 @@
-import { problem, Reply } from './support/mock-api'
+import { file, problem, Reply } from './support/mock-api'
 import { data, expect, test } from './support/test'
 import type { S } from './support/types'
 
@@ -174,7 +174,7 @@ test.describe('users (#39)', () => {
 })
 
 test.describe('tally (#40) and audit log (#41)', () => {
-  test('export runs as a job; an import preview with problems cannot be committed', async ({
+  test('export downloads the XML; an import preview with problems cannot be committed', async ({
     page,
     mock,
     signIn,
@@ -182,19 +182,7 @@ test.describe('tally (#40) and audit log (#41)', () => {
     await signIn()
     let previewIssues = true
     mock
-      .on('post', '/tally/exports', {
-        id: 'job-t',
-        kind: 'tally_export',
-        status: 'queued',
-        progress: 0,
-      })
-      .on('get', '/jobs/{id}', {
-        id: 'job-t',
-        kind: 'tally_export',
-        status: 'succeeded',
-        progress: 100,
-        result_url: 'https://storage.mock/tally.xml',
-      })
+      .on('post', '/tally/exports', file('application/xml', '<ENVELOPE/>', 'tally-x.xml'))
       .on('post', '/tally/imports', () => ({
         import_id: 3,
         source: 'tally_xml' as const,
@@ -223,8 +211,10 @@ test.describe('tally (#40) and audit log (#41)', () => {
       })
     await page.goto('/tally')
     await page.getByRole('checkbox', { name: 'Payments to dealers' }).uncheck()
+    const download = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Export to Tally XML' }).click()
-    await expect(page.getByRole('button', { name: 'Download result' })).toBeVisible()
+    expect((await download).suggestedFilename()).toBe('tally-x.xml')
+    await expect(page.getByText('Saved tally-x.xml')).toBeVisible()
     const body = mock.calls('POST', '/tally/exports')[0]!.body as S['TallyExportInput']
     expect(body.scope).toEqual(['masters', 'sales', 'credit_notes', 'receipts', 'purchases'])
 

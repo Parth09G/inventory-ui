@@ -96,18 +96,14 @@ test.describe('parties (#16, #17, #18)', () => {
     await expect(page.getByText('Another party already has this GSTIN')).toBeVisible()
   })
 
-  test('party page shows the ledger with closing balance and downloads a statement', async ({
+  test('party page shows the ledger with closing balance and prints a statement', async ({
     page,
     mock,
     signIn,
     context,
   }) => {
     await signIn()
-    mock.on('get', '/parties/{id}/statement', {
-      url: 'https://storage.mock/statement.pdf',
-      expires_at: '2026-10-18T10:00:00Z',
-    })
-    await context.route('https://storage.mock/**', (r) => r.fulfill({ body: '%PDF' }))
+    mock.on('get', '/settings', data.settings)
     await context.route('https://wa.me/**', (r) => r.fulfill({ body: 'whatsapp' }))
     await page.goto('/parties/7')
     await expect(page.getByRole('heading', { name: 'Ravi Builders' })).toBeVisible()
@@ -122,10 +118,19 @@ test.describe('parties (#16, #17, #18)', () => {
       .poll(() => mock.calls('GET', '/parties/7/ledger').at(-1)?.query.get('from'))
       .toBe('2026-10-01')
 
-    await page.getByRole('button', { name: 'Statement' }).click()
-    const popup = page.waitForEvent('popup')
-    await page.getByRole('button', { name: 'Download statement' }).click()
-    expect((await popup).url()).toBe('https://storage.mock/statement.pdf')
+    await page.evaluate(() => {
+      const w = window as unknown as { printed: number }
+      w.printed = 0
+      window.print = () => void w.printed++
+    })
+    await page.getByRole('button', { name: 'Print statement' }).click()
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed))
+      .toBe(1)
+    const sheet = page.locator('[aria-label="Printable statement"]')
+    await expect(sheet).toContainText('STATEMENT OF ACCOUNT')
+    await expect(sheet).toContainText('01-10-2026 to today')
+    await expect(sheet).toContainText('Closing balance')
 
     const wa = page.waitForEvent('popup')
     await page.getByRole('button', { name: 'WhatsApp reminder' }).click()

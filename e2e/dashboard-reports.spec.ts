@@ -1,4 +1,4 @@
-import { Reply } from './support/mock-api'
+import { file, Reply } from './support/mock-api'
 import { data, expect, test } from './support/test'
 import type { S } from './support/types'
 
@@ -135,28 +135,16 @@ test.describe('reports (#36, #37)', () => {
     isMobile,
   }) => {
     await signIn()
-    mock.on('get', '/reports/{key}', (r) => {
-      const f = r.query.get('format')
-      if (f === 'xlsx')
-        return { url: 'https://storage.mock/sales.xlsx', expires_at: '2026-10-19T10:00:00Z' }
-      if (f === 'pdf')
-        return new Reply(202, {
-          id: 'job-9',
-          kind: 'report_export',
-          status: 'succeeded',
-          progress: 100,
-          result_url: 'https://storage.mock/sales.pdf',
-        })
-      return report
-    })
-    mock.on('get', '/jobs/{id}', {
-      id: 'job-9',
-      kind: 'report_export',
-      status: 'succeeded',
-      progress: 100,
-      result_url: 'https://storage.mock/sales.pdf',
-    })
-    await context.route('https://storage.mock/**', (r) => r.fulfill({ body: 'file' }))
+    mock.on('get', '/settings', data.settings)
+    mock.on('get', '/reports/{key}', (r) =>
+      r.query.get('format') === 'xlsx'
+        ? file(
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'PK-xlsx',
+            'sales-register.xlsx',
+          )
+        : report,
+    )
     await page.goto('/reports')
     await page.getByRole('link', { name: /Sales register/ }).click()
     await expect(page.getByRole('heading', { name: 'Sales register' })).toBeVisible()
@@ -173,11 +161,24 @@ test.describe('reports (#36, #37)', () => {
     await expect
       .poll(() => mock.calls('GET', '/reports/sales-register').at(-1)?.query.get('location_id'))
       .toBe('2')
-    const popup = page.waitForEvent('popup')
+    const download = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Excel' }).click()
-    expect((await popup).url()).toBe('https://storage.mock/sales.xlsx')
-    await page.getByRole('button', { name: 'PDF' }).click()
-    await expect(page.getByRole('button', { name: 'Download result' })).toBeVisible()
+    expect((await download).suggestedFilename()).toBe('sales-register.xlsx')
+
+    // Print fetches every row and opens the browser's print dialog.
+    await page.evaluate(() => {
+      const w = window as unknown as { printed: number }
+      w.printed = 0
+      window.print = () => void w.printed++
+    })
+    await page.getByRole('button', { name: 'Print' }).click()
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed))
+      .toBe(1)
+    const sheet = page.locator('[aria-label="Printable report"]')
+    await expect(sheet).toContainText('SALES REGISTER')
+    await expect(sheet).toContainText('1,52,400.00')
+    expect(mock.calls('GET', '/reports/sales-register').at(-1)?.query.get('page_size')).toBe('200')
   })
 
   test('an unknown report is a 404', async ({ page, signIn }) => {

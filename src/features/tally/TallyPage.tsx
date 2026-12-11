@@ -15,10 +15,11 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { monthStart } from '@/features/dashboard/period'
 import type { Job } from '@/hooks/useJob'
-import { api, call } from '@/lib/api/client'
+import { api, call, callWithResponse } from '@/lib/api/client'
 import type { components } from '@/lib/api/schema'
 import { problemMessage } from '@/lib/api/problem'
 import { dateTime, todayIST } from '@/lib/format'
+import { filenameFrom, saveBlob } from '@/lib/download'
 import { useCan } from '@/lib/permissions'
 
 type S = components['schemas']
@@ -110,16 +111,22 @@ function ExportPanel() {
   const [to, setTo] = useState(todayIST())
   const [scope, setScope] = useState<ExportScope[]>(EXPORT_SCOPE.map(([k]) => k))
   const [again, setAgain] = useState(false)
-  const [job, setJob] = useState<Job | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
+  // The XML comes straight back and is saved by the browser; nothing is stored on the server.
   const exp = useMutation({
-    mutationFn: () =>
-      call(
+    mutationFn: async () => {
+      const { data, response } = await callWithResponse(
         api.POST('/tally/exports', {
           body: { from, to, scope, include_already_exported: again || undefined },
+          parseAs: 'blob',
         }),
-      ),
-    onSuccess: (j) => {
-      setJob(j)
+      )
+      const name = filenameFrom(response, `tally-${from}-${to}.xml`)
+      saveBlob(data as unknown as Blob, name)
+      return name
+    },
+    onSuccess: (name) => {
+      setSaved(name)
       void qc.invalidateQueries({ queryKey: ['tally'] })
     },
   })
@@ -153,7 +160,11 @@ function ExportPanel() {
           Export to Tally XML
         </Button>
       </div>
-      {job && <JobProgress job={job} />}
+      {saved && !exp.isPending && (
+        <p role="status" className="text-sm text-ink-muted">
+          Saved {saved}. Import this file in Tally.
+        </p>
+      )}
     </section>
   )
 }

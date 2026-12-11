@@ -5,7 +5,6 @@ import {
   Copy,
   FileText,
   IndianRupee,
-  MessageCircle,
   Pencil,
   Printer,
   Truck,
@@ -42,19 +41,19 @@ import { NativeSelect } from '@/components/shared/inputs/NativeSelect'
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey'
 import { isProblem, problemMessage } from '@/lib/api/problem'
 import { statesQuery } from '@/lib/api/reference'
-import { openSignedUrl } from '@/lib/download'
+import { usePrint } from '@/components/shared/print/print'
 import { dateTime, isZero } from '@/lib/format'
 import { hasAction } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import {
   billQuery,
   revisionsQuery,
-  useBillDocuments,
   useCancelBill,
   useCopyToAccount,
   useEInvoiceActions,
 } from './api'
 import type { Bill } from './bill-form'
+import { type CopyKind, PrintableInvoice } from './PrintableInvoice'
 
 const route = getRouteApi('/_app/bills/$id/')
 const PENDING_POLL_MS = 3000
@@ -81,13 +80,15 @@ export function BillPage() {
     refetchInterval: (q) =>
       q.state.data?.einvoice.status === 'pending' && !pollExpired ? PENDING_POLL_MS : false,
   })
-  const docs = useBillDocuments(id)
   const einv = useEInvoiceActions(id)
   const cancel = useCancelBill()
   const copy = useCopyToAccount()
   const [copyKey, renewCopyKey] = useIdempotencyKey()
   const [dialog, setDialog] = useState<'cancel' | 'cancel-irn' | 'ewb' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Print uses the browser's print dialog on PrintableInvoice (no PDF from the server).
+  // The printable sheet mounts on the first Print; it needs the shop settings for its header.
+  const printer = usePrint<CopyKind>()
 
   useEffect(() => {
     if (b?.einvoice.status !== 'pending') return
@@ -112,281 +113,281 @@ export function BillPage() {
       return false
     }
   }
-  const print = (copyKind?: 'original' | 'duplicate' | 'triplicate') =>
-    run(async () => openSignedUrl((await docs.pdf.mutateAsync(copyKind)).url))
-  const share = () =>
-    run(async () => {
-      const r = await docs.share.mutateAsync()
-      const url = r.whatsapp_url ?? r.pdf_url
-      if (url) window.open(url, '_blank', 'noopener')
-    })
+  const print = (copyKind: CopyKind = 'original') => printer.print(copyKind)
 
   return (
-    <div className="grid gap-4">
-      <div
-        className={cn(
-          'flex flex-wrap items-center justify-between gap-3 rounded-md border border-l-4 px-3 py-2',
-          isCash ? 'border-l-cash bg-surface' : 'border-l-account bg-account-tint',
-          b.status === 'cancelled' && 'border-l-danger',
-        )}
-      >
-        <div className="grid gap-1">
-          <p className="text-sm text-ink-muted">
-            <Link to="/bills" className="hover:text-ink">
-              Bills
-            </Link>
-          </p>
-          <h1
-            className={cn(
-              'flex flex-wrap items-baseline gap-x-3 text-xl font-semibold',
-              !isCash && 'text-account',
-            )}
-          >
-            {typeLabel} <span className="code text-lg">{b.bill_no ?? 'Draft'}</span>
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <StatusBadge status={b.status} />
-            {pay && <StatusBadge status={pay} />}
-            {b.einvoice.status !== 'not_required' && (
-              <StatusBadge status={b.einvoice.status} label={einvLabel(b.einvoice.status)} />
-            )}
-            {b.version > 1 && <Badge>Version {b.version}</Badge>}
-            {b.source_bill?.id && (
-              <span className="text-ink-muted">
-                Copy of{' '}
-                <Link
-                  to="/bills/$id"
-                  params={{ id: b.source_bill.id }}
-                  className="code text-steel underline decoration-steel/40 underline-offset-2 hover:decoration-steel"
-                >
-                  {b.source_bill.bill_no}
+    <>
+      {printer.job && (
+        <PrintableInvoice bill={b} copy={printer.job.arg} className="hidden print:block" />
+      )}
+      <div className="grid gap-4 print:hidden">
+        <div
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-3 rounded-md border border-l-4 px-3 py-2',
+            isCash ? 'border-l-cash bg-surface' : 'border-l-account bg-account-tint',
+            b.status === 'cancelled' && 'border-l-danger',
+          )}
+        >
+          <div className="grid gap-1">
+            <p className="text-sm text-ink-muted">
+              <Link to="/bills" className="hover:text-ink">
+                Bills
+              </Link>
+            </p>
+            <h1
+              className={cn(
+                'flex flex-wrap items-baseline gap-x-3 text-xl font-semibold',
+                !isCash && 'text-account',
+              )}
+            >
+              {typeLabel} <span className="code text-lg">{b.bill_no ?? 'Draft'}</span>
+            </h1>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <StatusBadge status={b.status} />
+              {pay && <StatusBadge status={pay} />}
+              {b.einvoice.status !== 'not_required' && (
+                <StatusBadge status={b.einvoice.status} label={einvLabel(b.einvoice.status)} />
+              )}
+              {b.version > 1 && <Badge>Version {b.version}</Badge>}
+              {b.source_bill?.id && (
+                <span className="text-ink-muted">
+                  Copy of{' '}
+                  <Link
+                    to="/bills/$id"
+                    params={{ id: b.source_bill.id }}
+                    className="code text-steel underline decoration-steel/40 underline-offset-2 hover:decoration-steel"
+                  >
+                    {b.source_bill.bill_no}
+                  </Link>
+                </span>
+              )}
+              {b.account_copy?.id && (
+                <span className="text-ink-muted">
+                  Account copy{' '}
+                  <Link
+                    to="/bills/$id"
+                    params={{ id: b.account_copy.id }}
+                    className="code text-steel underline decoration-steel/40 underline-offset-2 hover:decoration-steel"
+                  >
+                    {b.account_copy.bill_no}
+                  </Link>
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {b.status === 'draft' && (
+              <Button asChild>
+                <Link to="/bills/$id/edit" params={{ id }}>
+                  <Pencil className="size-4" /> Continue draft
                 </Link>
-              </span>
+              </Button>
             )}
-            {b.account_copy?.id && (
-              <span className="text-ink-muted">
-                Account copy{' '}
+            {hasAction(b, 'print') && (
+              <PrintButton disabled={irnPending} onPrint={print} />
+            )}
+            {hasAction(b, 'record_payment') && b.customer.party_id && (
+              <Button variant="outline" asChild>
                 <Link
-                  to="/bills/$id"
-                  params={{ id: b.account_copy.id }}
-                  className="code text-steel underline decoration-steel/40 underline-offset-2 hover:decoration-steel"
+                  to="/payments/new"
+                  search={{ direction: 'received', party: b.customer.party_id, bill: b.id }}
                 >
-                  {b.account_copy.bill_no}
+                  <IndianRupee className="size-4" /> Record payment
                 </Link>
-              </span>
+              </Button>
+            )}
+            {hasAction(b, 'create_return') && (
+              <Button variant="outline" asChild>
+                <Link to="/returns/new" search={{ bill: b.id }}>
+                  <Undo2 className="size-4" /> Return
+                </Link>
+              </Button>
+            )}
+            {hasAction(b, 'copy_to_account') && (
+              <Button
+                variant="outline"
+                disabled={copy.isPending}
+                onClick={() =>
+                  void run(async () => {
+                    const created = await copy.mutateAsync({ id, key: copyKey })
+                    renewCopyKey()
+                    toast.success(`Account bill ${created.bill_no ?? ''} created`)
+                    await go({ to: '/bills/$id', params: { id: created.id } })
+                  })
+                }
+              >
+                <Copy className="size-4" /> Copy to Account bill
+              </Button>
+            )}
+            {hasAction(b, 'edit') && (
+              <Button variant="outline" asChild>
+                <Link to="/bills/$id/edit" params={{ id }}>
+                  <Pencil className="size-4" /> Edit
+                </Link>
+              </Button>
+            )}
+            {hasAction(b, 'cancel') && (
+              <Button variant="outline" onClick={() => setDialog('cancel')}>
+                <XCircle className="size-4" /> Cancel bill
+              </Button>
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {b.status === 'draft' && (
-            <Button asChild>
-              <Link to="/bills/$id/edit" params={{ id }}>
-                <Pencil className="size-4" /> Continue draft
-              </Link>
-            </Button>
-          )}
-          {hasAction(b, 'print') && (
-            <PrintButton disabled={irnPending} onPrint={(c) => void print(c)} />
-          )}
-          {hasAction(b, 'share') && (
-            <Button variant="outline" disabled={docs.share.isPending} onClick={() => void share()}>
-              <MessageCircle className="size-4" /> Share
-            </Button>
-          )}
-          {hasAction(b, 'record_payment') && b.customer.party_id && (
-            <Button variant="outline" asChild>
-              <Link
-                to="/payments/new"
-                search={{ direction: 'received', party: b.customer.party_id, bill: b.id }}
-              >
-                <IndianRupee className="size-4" /> Record payment
-              </Link>
-            </Button>
-          )}
-          {hasAction(b, 'create_return') && (
-            <Button variant="outline" asChild>
-              <Link to="/returns/new" search={{ bill: b.id }}>
-                <Undo2 className="size-4" /> Return
-              </Link>
-            </Button>
-          )}
-          {hasAction(b, 'copy_to_account') && (
-            <Button
-              variant="outline"
-              disabled={copy.isPending}
-              onClick={() =>
-                void run(async () => {
-                  const created = await copy.mutateAsync({ id, key: copyKey })
-                  renewCopyKey()
-                  toast.success(`Account bill ${created.bill_no ?? ''} created`)
-                  await go({ to: '/bills/$id', params: { id: created.id } })
-                })
-              }
-            >
-              <Copy className="size-4" /> Copy to Account bill
-            </Button>
-          )}
-          {hasAction(b, 'edit') && (
-            <Button variant="outline" asChild>
-              <Link to="/bills/$id/edit" params={{ id }}>
-                <Pencil className="size-4" /> Edit
-              </Link>
-            </Button>
-          )}
-          {hasAction(b, 'cancel') && (
-            <Button variant="outline" onClick={() => setDialog('cancel')}>
-              <XCircle className="size-4" /> Cancel bill
-            </Button>
-          )}
-        </div>
-      </div>
 
-      {b.status === 'cancelled' && (
-        <p
-          role="status"
-          className="rounded-md border border-danger/40 bg-danger-tint px-3 py-2 font-medium text-danger"
-        >
-          CANCELLED
-          {b.cancel_reason && <span className="font-normal text-ink"> · {b.cancel_reason}</span>}
-        </p>
-      )}
-
-      <section className="grid gap-4 rounded-lg border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <div className="min-w-0">
-          <p className="text-xs font-medium tracking-wide text-ink-muted uppercase">Customer</p>
-          {b.customer.party_id ? (
-            <Link
-              to="/parties/$id"
-              params={{ id: b.customer.party_id }}
-              className="font-medium text-steel underline decoration-steel/40 underline-offset-2 hover:decoration-steel"
-            >
-              {b.customer.name}
-            </Link>
-          ) : (
-            <p className="font-medium">
-              {b.customer.name} <span className="font-normal text-ink-muted">(walk-in)</span>
-            </p>
-          )}
-          {b.customer.gstin && (
-            <p>
-              <Code copy>{b.customer.gstin}</Code>
-            </p>
-          )}
-          {b.customer.address && <p className="text-sm text-ink-muted">{b.customer.address}</p>}
-          {b.customer.site_address && (
-            <p className="text-sm text-ink-muted">Site: {b.customer.site_address}</p>
-          )}
-        </div>
-        <KeyValueGrid
-          items={[
-            ['Date', <DateText key="d" value={b.bill_date} />],
-            ['Place of supply', <PlaceOfSupply key="p" code={b.place_of_supply} />],
-            ['Tax', b.is_interstate ? 'IGST (inter-state)' : 'CGST + SGST'],
-            ['Vehicle', b.vehicle_no && <Code key="v">{b.vehicle_no}</Code>],
-            ['Stock', b.affects_stock ? 'Reduced at line locations' : 'Not changed'],
-            [
-              'Created by',
-              b.created_by_name &&
-                `${b.created_by_name}${b.created_at ? `, ${dateTime(b.created_at)}` : ''}`,
-            ],
-          ]}
-        />
-      </section>
-
-      <Tabs
-        value={tab}
-        onValueChange={(t) => void navigate({ search: { tab: t as typeof tab }, replace: true })}
-      >
-        <TabsList>
-          <TabsTrigger value="bill">Bill</TabsTrigger>
-          <TabsTrigger value="payments">Payments ({b.payments?.length ?? 0})</TabsTrigger>
-          <TabsTrigger value="einvoice">E-invoice</TabsTrigger>
-          <TabsTrigger value="history">History</TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {tab === 'bill' && <BillBody bill={b} />}
-      {tab === 'payments' && <Payments bill={b} />}
-      {tab === 'einvoice' && (
-        <EInvoicePanel
-          bill={b}
-          pollExpired={pollExpired}
-          onGenerate={() => void run(() => einv.generate.mutateAsync(), 'E-invoice requested')}
-          onCancel={() => setDialog('cancel-irn')}
-          onEwb={() => setDialog('ewb')}
-          onRefresh={() => void refetch()}
-        />
-      )}
-      {tab === 'history' && <History billId={id} />}
-
-      <ReasonDialog
-        open={dialog === 'cancel'}
-        onOpenChange={(o) => !o && (setDialog(null), setError(null))}
-        title={`Cancel ${typeLabel.toLowerCase()} ${b.bill_no}?`}
-        effect={
-          <p>
-            {b.affects_stock ? 'Stock goes back to the line locations and ' : ''}
-            {b.posts_to_ledger ? 'the ledger entries are reversed. ' : ''}The number {b.bill_no} is
-            kept and reprints say CANCELLED.
-            {b.einvoice.status === 'generated' &&
-              ' The IRN is cancelled if it is still within 24 hours.'}
+        {b.status === 'cancelled' && (
+          <p
+            role="status"
+            className="rounded-md border border-danger/40 bg-danger-tint px-3 py-2 font-medium text-danger"
+          >
+            CANCELLED
+            {b.cancel_reason && <span className="font-normal text-ink"> · {b.cancel_reason}</span>}
           </p>
-        }
-        confirmLabel="Cancel bill"
-        danger
-        error={error}
-        pending={cancel.isPending}
-        onConfirm={async (reason) => {
-          try {
-            await cancel.mutateAsync({ bill: b, reason })
-            toast.success(`Bill ${b.bill_no} cancelled`)
-            setDialog(null)
-          } catch (e) {
-            if (isProblem(e, 'VERSION_MISMATCH')) {
-              setError(
-                'Someone else changed this bill. It has been reloaded; check it and try again.',
-              )
-              void refetch()
-            } else setError(problemMessage(e))
+        )}
+
+        <section className="grid gap-4 rounded-lg border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <div className="min-w-0">
+            <p className="text-xs font-medium tracking-wide text-ink-muted uppercase">Customer</p>
+            {b.customer.party_id ? (
+              <Link
+                to="/parties/$id"
+                params={{ id: b.customer.party_id }}
+                className="font-medium text-steel underline decoration-steel/40 underline-offset-2 hover:decoration-steel"
+              >
+                {b.customer.name}
+              </Link>
+            ) : (
+              <p className="font-medium">
+                {b.customer.name} <span className="font-normal text-ink-muted">(walk-in)</span>
+              </p>
+            )}
+            {b.customer.gstin && (
+              <p>
+                <Code copy>{b.customer.gstin}</Code>
+              </p>
+            )}
+            {b.customer.address && <p className="text-sm text-ink-muted">{b.customer.address}</p>}
+            {b.customer.site_address && (
+              <p className="text-sm text-ink-muted">Site: {b.customer.site_address}</p>
+            )}
+          </div>
+          <KeyValueGrid
+            items={[
+              ['Date', <DateText key="d" value={b.bill_date} />],
+              ['Place of supply', <PlaceOfSupply key="p" code={b.place_of_supply} />],
+              [
+                'Tax',
+                isCash
+                  ? 'No GST (cash memo)'
+                  : b.is_interstate
+                    ? 'IGST (inter-state)'
+                    : 'CGST + SGST',
+              ],
+              ['Vehicle', b.vehicle_no && <Code key="v">{b.vehicle_no}</Code>],
+              ['Stock', b.affects_stock ? 'Reduced at line locations' : 'Not changed'],
+              [
+                'Created by',
+                b.created_by_name &&
+                  `${b.created_by_name}${b.created_at ? `, ${dateTime(b.created_at)}` : ''}`,
+              ],
+            ]}
+          />
+        </section>
+
+        <Tabs
+          value={tab}
+          onValueChange={(t) => void navigate({ search: { tab: t as typeof tab }, replace: true })}
+        >
+          <TabsList>
+            <TabsTrigger value="bill">Bill</TabsTrigger>
+            <TabsTrigger value="payments">Payments ({b.payments?.length ?? 0})</TabsTrigger>
+            <TabsTrigger value="einvoice">E-invoice</TabsTrigger>
+            <TabsTrigger value="history">History</TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {tab === 'bill' && <BillBody bill={b} />}
+        {tab === 'payments' && <Payments bill={b} />}
+        {tab === 'einvoice' && (
+          <EInvoicePanel
+            bill={b}
+            pollExpired={pollExpired}
+            onGenerate={() => void run(() => einv.generate.mutateAsync(), 'E-invoice requested')}
+            onCancel={() => setDialog('cancel-irn')}
+            onEwb={() => setDialog('ewb')}
+            onRefresh={() => void refetch()}
+          />
+        )}
+        {tab === 'history' && <History billId={id} />}
+
+        <ReasonDialog
+          open={dialog === 'cancel'}
+          onOpenChange={(o) => !o && (setDialog(null), setError(null))}
+          title={`Cancel ${typeLabel.toLowerCase()} ${b.bill_no}?`}
+          effect={
+            <p>
+              {b.affects_stock ? 'Stock goes back to the line locations and ' : ''}
+              {b.posts_to_ledger ? 'the ledger entries are reversed. ' : ''}The number {b.bill_no}{' '}
+              is kept and reprints say CANCELLED.
+              {b.einvoice.status === 'generated' &&
+                ' The IRN is cancelled if it is still within 24 hours.'}
+            </p>
           }
-        }}
-      />
-      <ReasonDialog
-        open={dialog === 'cancel-irn'}
-        onOpenChange={(o) => !o && (setDialog(null), setError(null))}
-        title="Cancel the e-invoice (IRN)?"
-        effect="The IRN is cancelled on the GST portal. This is possible only within 24 hours of generation. The bill itself stays active."
-        confirmLabel="Cancel IRN"
-        danger
-        error={error}
-        pending={einv.cancel.isPending}
-        onConfirm={async (reason) => {
-          try {
-            await einv.cancel.mutateAsync(reason)
-            toast.success('IRN cancellation requested')
-            setDialog(null)
-          } catch (e) {
-            setError(problemMessage(e))
-          }
-        }}
-      />
-      {dialog === 'ewb' && (
-        <EWayBillDialog
-          vehicle={b.vehicle_no ?? ''}
-          pending={einv.ewaybill.isPending}
-          onClose={() => setDialog(null)}
-          onSubmit={async (body) => {
+          confirmLabel="Cancel bill"
+          danger
+          error={error}
+          pending={cancel.isPending}
+          onConfirm={async (reason) => {
             try {
-              await einv.ewaybill.mutateAsync(body)
-              toast.success('E-way bill requested')
+              await cancel.mutateAsync({ bill: b, reason })
+              toast.success(`Bill ${b.bill_no} cancelled`)
               setDialog(null)
             } catch (e) {
-              return problemMessage(e)
+              if (isProblem(e, 'VERSION_MISMATCH')) {
+                setError(
+                  'Someone else changed this bill. It has been reloaded; check it and try again.',
+                )
+                void refetch()
+              } else setError(problemMessage(e))
             }
           }}
         />
-      )}
-    </div>
+        <ReasonDialog
+          open={dialog === 'cancel-irn'}
+          onOpenChange={(o) => !o && (setDialog(null), setError(null))}
+          title="Cancel the e-invoice (IRN)?"
+          effect="The IRN is cancelled on the GST portal. This is possible only within 24 hours of generation. The bill itself stays active."
+          confirmLabel="Cancel IRN"
+          danger
+          error={error}
+          pending={einv.cancel.isPending}
+          onConfirm={async (reason) => {
+            try {
+              await einv.cancel.mutateAsync(reason)
+              toast.success('IRN cancellation requested')
+              setDialog(null)
+            } catch (e) {
+              setError(problemMessage(e))
+            }
+          }}
+        />
+        {dialog === 'ewb' && (
+          <EWayBillDialog
+            vehicle={b.vehicle_no ?? ''}
+            pending={einv.ewaybill.isPending}
+            onClose={() => setDialog(null)}
+            onSubmit={async (body) => {
+              try {
+                await einv.ewaybill.mutateAsync(body)
+                toast.success('E-way bill requested')
+                setDialog(null)
+              } catch (e) {
+                return problemMessage(e)
+              }
+            }}
+          />
+        )}
+      </div>
+    </>
   )
 }
 
@@ -411,7 +412,7 @@ function PrintButton({
   onPrint,
 }: {
   disabled: boolean
-  onPrint: (c?: 'original' | 'duplicate' | 'triplicate') => void
+  onPrint: (c?: CopyKind) => void
 }) {
   if (disabled)
     return (
@@ -460,6 +461,8 @@ function PrintButton({
 
 function BillBody({ bill: b }: { bill: Bill }) {
   const t = b.totals
+  // Cash bills are tax-free cash memos: no taxable/GST columns or tax rows.
+  const taxed = b.bill_type !== 'cash'
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div tabIndex={0} className="min-w-0 overflow-x-auto rounded-lg border bg-surface">
@@ -472,8 +475,8 @@ function BillBody({ bill: b }: { bill: Bill }) {
               {b.affects_stock && <th className="px-3 py-2 text-left font-medium">From</th>}
               <th className="px-3 py-2 text-right font-medium">Qty</th>
               <th className="px-3 py-2 text-right font-medium">Rate ₹</th>
-              <th className="px-3 py-2 text-right font-medium">Taxable ₹</th>
-              <th className="px-3 py-2 text-right font-medium">GST</th>
+              {taxed && <th className="px-3 py-2 text-right font-medium">Taxable ₹</th>}
+              {taxed && <th className="px-3 py-2 text-right font-medium">GST</th>}
               <th className="px-3 py-2 text-right font-medium">Amount ₹</th>
             </tr>
           </thead>
@@ -497,10 +500,12 @@ function BillBody({ bill: b }: { bill: Bill }) {
                 <td className="px-3 py-2 text-right">
                   <Money value={l.rate} />
                 </td>
-                <td className="px-3 py-2 text-right">
-                  <Money value={l.taxable_value} />
-                </td>
-                <td className="px-3 py-2 text-right tabular">{l.gst_rate}%</td>
+                {taxed && (
+                  <td className="px-3 py-2 text-right">
+                    <Money value={l.taxable_value} />
+                  </td>
+                )}
+                {taxed && <td className="px-3 py-2 text-right tabular">{l.gst_rate}%</td>}
                 <td className="px-3 py-2 text-right font-medium">
                   <Money value={l.line_total} />
                 </td>
@@ -516,8 +521,8 @@ function BillBody({ bill: b }: { bill: Bill }) {
                 <td className="px-3 py-2 text-right">
                   <Money value={c.amount} />
                 </td>
-                <td className="px-3 py-2 text-right tabular">{c.gst_rate}%</td>
-                <td />
+                {taxed && <td className="px-3 py-2 text-right tabular">{c.gst_rate}%</td>}
+                {taxed && <td />}
               </tr>
             ))}
           </tbody>
@@ -527,13 +532,19 @@ function BillBody({ bill: b }: { bill: Bill }) {
         aria-label="Totals"
         className="grid content-start gap-1 rounded-lg border bg-surface p-4 text-sm tabular"
       >
-        {[
-          ['Taxable value', t.taxable_total],
-          ['CGST', t.cgst],
-          ['SGST', t.sgst],
-          ['IGST', t.igst],
-          ['Round off', t.round_off],
-        ].map(([k, v]) =>
+        {(taxed
+          ? [
+              ['Taxable value', t.taxable_total],
+              ['CGST', t.cgst],
+              ['SGST', t.sgst],
+              ['IGST', t.igst],
+              ['Round off', t.round_off],
+            ]
+          : [
+              ['Sub total', t.taxable_total],
+              ['Round off', t.round_off],
+            ]
+        ).map(([k, v]) =>
           v && !isZero(v) ? (
             <div key={k} className="flex justify-between">
               <span className="text-ink-muted">{k}</span>
@@ -605,7 +616,8 @@ function EInvoicePanel({
   if (e.status === 'not_required')
     return (
       <p className="text-ink-muted">
-        No e-invoice is needed: the customer has no GSTIN (B2C) or this is an Account copy.
+        No e-invoice is needed: this is a Cash bill (no GST), the customer has no GSTIN (B2C), or
+        this is an Account copy.
       </p>
     )
   return (

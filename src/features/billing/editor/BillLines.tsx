@@ -168,7 +168,7 @@ export function BillLines({ form, calc, calcIndex, shortages, defaultLocationId 
     {
       id: 'rate',
       header: 'Rate ₹',
-      label: 'Rate ₹ (before GST)',
+      label: isCash ? 'Rate ₹ (final price, no GST)' : 'Rate ₹ (before GST)',
       width: '8rem',
       align: 'right',
       render: (i) => (

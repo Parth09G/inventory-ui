@@ -55,6 +55,16 @@ const columns: Column<Payment>[] = [
     mobile: 'value',
   },
   {
+    id: 'notes',
+    header: 'Notes',
+    cell: (p) =>
+      p.notes ? (
+        <span className="block max-w-56 truncate text-ink-muted" title={p.notes}>
+          {p.notes}
+        </span>
+      ) : null,
+  },
+  {
     id: 'status',
     header: 'Status',
     cell: (p) =>

@@ -7,6 +7,7 @@ type S = components['schemas']
 export type Party = S['Party']
 export type PartyInput = S['PartyInput']
 export type LedgerEntry = S['LedgerEntry']
+export type LedgerData = S['Ledger']
 export type PartiesParams = NonNullable<operations['listParties']['parameters']['query']>
 
 export const partiesQuery = (params: PartiesParams) =>
@@ -53,17 +54,6 @@ export function useDeactivateParty() {
     mutationFn: (id: number) =>
       call(api.POST('/parties/{id}/deactivate', { params: { path: { id } } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['parties'] }),
-  })
-}
-
-export function useStatement() {
-  return useMutation({
-    mutationFn: ({ id, from, to }: { id: number; from?: string; to?: string }) =>
-      call(
-        api.GET('/parties/{id}/statement', {
-          params: { path: { id }, query: compact({ from, to }) },
-        }),
-      ),
   })
 }
 

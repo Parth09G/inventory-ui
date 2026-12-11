@@ -199,6 +199,21 @@ test.describe('payments (#13, #14, #15)', () => {
     await page.goto('/payments/301')
     await expect(page.getByRole('heading', { name: /Receipt/ })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Cancel payment' })).toHaveCount(0)
+
+    // The receipt prints from the browser; nothing is fetched from Storage.
+    mock.on('get', '/settings', data.settings)
+    await page.evaluate(() => {
+      const w = window as unknown as { printed: number }
+      w.printed = 0
+      window.print = () => void w.printed++
+    })
+    await page.getByRole('button', { name: 'Print receipt' }).click()
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed))
+      .toBe(1)
+    const sheet = page.locator('[aria-label="Printable receipt"]')
+    await expect(sheet).toContainText('RECEIPT')
+    await expect(sheet).toContainText('R/26-27/0102')
   })
 })
 
@@ -252,7 +267,7 @@ test.describe('returns (#10, #11, #12)', () => {
     await expect(page.getByRole('alertdialog')).toContainText('Ravi Builders’s ledger is credited.')
     await page.getByRole('button', { name: 'Approve return' }).click()
     await expect(page.getByText('Credit note CN/26-27/0009 issued')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Credit note PDF' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Print credit note' })).toBeVisible()
   })
 
   test('Super Admin rejects with a reason', async ({ page, mock, signIn }) => {

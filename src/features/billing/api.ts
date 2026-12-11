@@ -166,15 +166,3 @@ export function useEInvoiceActions(id: number) {
     }),
   }
 }
-
-export function useBillDocuments(id: number) {
-  return {
-    pdf: useMutation({
-      mutationFn: (copy?: 'original' | 'duplicate' | 'triplicate') =>
-        call(api.GET('/bills/{id}/pdf', { params: { path: { id }, query: compact({ copy }) } })),
-    }),
-    share: useMutation({
-      mutationFn: () => call(api.POST('/bills/{id}/share', { params: { path: { id } } })),
-    }),
-  }
-}

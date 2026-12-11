@@ -28,16 +28,16 @@ const problem = (
     { title: detail, detail, status, code, request_id: 'demo', ...extra },
     { status, headers: { 'Content-Type': 'application/problem+json' } },
   )
-const signed = (name: string) => ({
-  url: `/demo-files/${name}`,
-  expires_at: new Date(Date.now() + 600_000).toISOString(),
-})
-const job = (kind: S['Job']['kind'], result?: string): S['Job'] => ({
+/** A file the real API returns as a download (nothing is stored). */
+const file = (body: string, name: string, type: string) =>
+  new HttpResponse(body, {
+    headers: { 'Content-Type': type, 'Content-Disposition': `attachment; filename="${name}"` },
+  })
+const job = (kind: S['Job']['kind']): S['Job'] => ({
   id: crypto.randomUUID(),
   kind,
   status: 'succeeded',
   progress: 100,
-  result_url: result ? signed(result).url : null,
   created_at: nowIso(),
   finished_at: nowIso(),
 })
@@ -70,8 +70,14 @@ function audit(action: string, entity: string, entity_id?: number, after?: unkno
 function moveStock(itemId: number, locationId: number, delta: number) {
   const it = db.items.find((i) => i.id === itemId)
   if (!it) return
-  const loc = it.stock?.find((s) => s.location_id === locationId)
-  if (loc) loc.qty = f3(Number(loc.qty) + delta)
+  let loc = it.stock?.find((s) => s.location_id === locationId)
+  if (!loc) {
+    // First stock at this location (e.g. a purchase of a newly added item).
+    const name = db.locations.find((l) => l.id === locationId)?.name ?? ''
+    loc = { location_id: locationId, location_name: name, qty: f3(0) }
+    it.stock = [...(it.stock ?? []), loc]
+  }
+  loc.qty = f3(Number(loc.qty) + delta)
   const total = (it.stock ?? []).reduce((s, x) => s + Number(x.qty), 0)
   it.stock_total = f3(total)
   it.stock_value = f2(total * Number(it.avg_cost ?? 0))
@@ -204,7 +210,7 @@ export const handlers = [
   http.get(`${API}/me`, () => json(db.me)),
   http.get(`${API}/lookups/states`, () => json(data.states)),
   http.get(`${API}/jobs/:id`, ({ params }) =>
-    json({ ...job('report_export', 'export.pdf'), id: String(params.id) }),
+    json({ ...job('tally_import'), id: String(params.id) }),
   ),
   http.get(`${API}/search`, ({ request }) => {
     const term = q(new URL(request.url))
@@ -420,15 +426,6 @@ export const handlers = [
     c.attributes = c.attributes?.filter((a) => a.id !== Number(params.attrId))
     return new HttpResponse(null, { status: 204 })
   }),
-  http.get(
-    `${API}/categories/:id/import-template`,
-    () =>
-      new HttpResponse('Demo: the real API returns an Excel template here.', {
-        headers: {
-          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        },
-      }),
-  ),
 
   // ---------------------------------------------------------------- items
   http.get(`${API}/items`, ({ request }) => {
@@ -571,7 +568,6 @@ export const handlers = [
       unit: it.base_unit.symbol,
     })
   }),
-  http.post(`${API}/items/import`, () => json(job('item_import'), 202)),
 
   // ---------------------------------------------------------------- parties
   http.get(`${API}/parties`, ({ request }) => {
@@ -662,7 +658,6 @@ export const handlers = [
       closing: p.balance,
     })
   }),
-  http.get(`${API}/parties/:id/statement`, () => json(signed('statement.pdf'))),
 
   // ---------------------------------------------------------------- bills
   http.get(`${API}/bills`, ({ request }) => {
@@ -760,14 +755,6 @@ export const handlers = [
   http.get(`${API}/bills/:id/revisions`, ({ params }) =>
     json(db.revisions.get(Number(params.id)) ?? []),
   ),
-  http.get(`${API}/bills/:id/pdf`, () => json(signed('invoice.pdf'))),
-  http.post(`${API}/bills/:id/share`, ({ params }) => {
-    const b = byId(db.bills, params.id)!
-    return json({
-      whatsapp_url: `https://wa.me/?text=${encodeURIComponent(`Bill ${b.bill_no} for ₹ ${b.totals.grand_total} (demo)`)}`,
-      pdf_url: signed('invoice.pdf').url,
-    })
-  }),
   http.post(`${API}/bills/:id/einvoice`, ({ params }) => {
     const b = byId(db.bills, params.id)!
     b.einvoice = { status: 'pending' }
@@ -857,6 +844,7 @@ export const handlers = [
       bank_name: body.bank_name ?? null,
       cheque_status: body.mode === 'cheque' ? 'pending' : null,
       status: 'active',
+      notes: body.notes || null,
       allocations,
       unallocated: f2(left),
     }
@@ -880,7 +868,6 @@ export const handlers = [
     partyBalance(p.party_id, p.direction === 'received' ? Number(p.amount) : -Number(p.amount))
     return json(p)
   }),
-  http.get(`${API}/payments/:id/receipt`, () => json(signed('receipt.pdf'))),
 
   // ---------------------------------------------------------------- returns
   http.get(`${API}/returns`, ({ request }) => {
@@ -961,7 +948,6 @@ export const handlers = [
   http.post(`${API}/returns/:id/reject`, ({ params }) =>
     json(Object.assign(byId(db.returns, params.id)!, { status: 'rejected' })),
   ),
-  http.get(`${API}/returns/:id/pdf`, () => json(signed('credit-note.pdf'))),
 
   // ---------------------------------------------------------------- purchases and stock
   http.get(`${API}/purchases`, ({ request }) => {
@@ -1044,9 +1030,20 @@ export const handlers = [
   http.post(`${API}/purchases/:id/cancel`, () =>
     problem(422, 'INSUFFICIENT_STOCK', 'Some of this stock has been sold'),
   ),
-  http.post(`${API}/purchase-returns`, () =>
-    json({ id: ++db.seq.misc, doc_no: `PR/26-27/${String(db.seq.misc).padStart(4, '0')}` }, 201),
-  ),
+  http.post(`${API}/purchase-returns`, async ({ request }) => {
+    const body = (await request.json()) as S['PurchaseReturnInput']
+    // Returned goods leave stock at the location they were received into.
+    const pu = byId(db.purchases, String(body.purchase_id))
+    for (const l of body.lines) {
+      const pl = pu?.lines?.find((x) => x.id === l.purchase_line_id)
+      if (pl?.item_id && pl.location_id)
+        moveStock(pl.item_id, pl.location_id, -baseQty(pl.item_id, l.unit_id, l.qty))
+    }
+    return json(
+      { id: ++db.seq.misc, doc_no: `PR/26-27/${String(db.seq.misc).padStart(4, '0')}` },
+      201,
+    )
+  }),
   http.get(`${API}/stock-transfers`, ({ request }) =>
     json(paged(db.transfers, new URL(request.url))),
   ),
@@ -1270,8 +1267,12 @@ export const handlers = [
   http.get(`${API}/reports/:key`, ({ params, request }) => {
     const url = new URL(request.url)
     const format = url.searchParams.get('format')
-    if (format === 'xlsx') return json(signed(`${String(params.key)}.xlsx`))
-    if (format === 'pdf') return json(job('report_export', `${String(params.key)}.pdf`), 202)
+    if (format === 'xlsx')
+      return file(
+        'Demo: the real API returns the Excel file here.',
+        `${String(params.key)}.xlsx`,
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      )
     const bills = db.bills.filter((b) => b.status === 'active' && !b.source_bill)
     const rows = bills.map((b) => ({
       bill_no: b.bill_no,
@@ -1312,7 +1313,11 @@ export const handlers = [
       created_by_name: db.me.full_name,
       created_at: nowIso(),
     })
-    return json(job('tally_export', 'tally-export.xml'), 202)
+    return file(
+      '<ENVELOPE><!-- Demo: the real API returns Tally XML here --></ENVELOPE>',
+      `tally-${body.from.replaceAll('-', '')}-${body.to.replaceAll('-', '')}.xml`,
+      'application/xml',
+    )
   }),
   http.post(`${API}/tally/imports`, () =>
     json(

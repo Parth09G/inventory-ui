@@ -23,8 +23,11 @@ export class Reply {
 }
 
 /** A file download reply (non-JSON body). */
-export function file(contentType: string, content: string) {
-  return new Reply(200, Buffer.from(content), { 'content-type': contentType })
+export function file(contentType: string, content: string, filename?: string) {
+  return new Reply(200, Buffer.from(content), {
+    'content-type': contentType,
+    ...(filename && { 'content-disposition': `attachment; filename="${filename}"` }),
+  })
 }
 
 /** RFC 9457 problem reply. */
@@ -54,7 +57,8 @@ const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
   'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-  'access-control-expose-headers': 'ETag, X-Request-Id, Idempotent-Replay, Location',
+  'access-control-expose-headers':
+    'ETag, X-Request-Id, Idempotent-Replay, Location, Content-Disposition',
 }
 
 export const PASSWORD = 'Passw0rd!x'

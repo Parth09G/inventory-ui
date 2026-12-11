@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { Item } from '@/features/inventory/api'
+import { QuickItemDialog } from '@/features/inventory/QuickItemDialog'
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey'
 import { useShortcut } from '@/hooks/useShortcut'
 import { ApiProblem, applyFieldErrors, problemMessage } from '@/lib/api/problem'
@@ -54,6 +55,17 @@ export function NewPurchasePage({ prefillItem }: { prefillItem?: Item }) {
   const v = form.watch()
   const e = form.formState.errors
   const unitDecimals = (id: string) => units.data?.find((u) => String(u.id) === id)?.decimals ?? 3
+  // "+ New item" from a line's picker: create the item, then put it on that line.
+  const [newItem, setNewItem] = useState<{ line: number; name: string } | null>(null)
+  const pickItem = (i: number, item: Item) => {
+    const line = form.getValues(`lines.${i}`)
+    form.setValue(`lines.${i}`, {
+      ...line,
+      item,
+      unit_id: String(item.base_unit.id),
+      gst_rate: item.gst_rate,
+    })
+  }
 
   const columns: LineColumn[] = [
     {
@@ -72,18 +84,13 @@ export function NewPurchasePage({ prefillItem }: { prefillItem?: Item }) {
               aria-invalid={!!e.lines?.[i]?.item}
               value={field.value ?? undefined}
               onChange={(item) => {
-                const line = form.getValues(`lines.${i}`)
-                form.setValue(`lines.${i}`, {
-                  ...line,
-                  item,
-                  unit_id: String(item.base_unit.id),
-                  gst_rate: item.gst_rate,
-                })
+                pickItem(i, item)
                 requestAnimationFrame(() => {
                   const el = document.activeElement as HTMLElement | null
                   if (el) focusNextCell(el)
                 })
               }}
+              onCreateNew={(name) => setNewItem({ line: i, name })}
             />
           )}
         />
@@ -437,6 +444,16 @@ export function NewPurchasePage({ prefillItem }: { prefillItem?: Item }) {
           Save purchase
         </Button>
       </div>
+      {newItem && (
+        <QuickItemDialog
+          initialName={newItem.name}
+          onClose={() => setNewItem(null)}
+          onCreated={(item) => {
+            pickItem(newItem.line, item)
+            setNewItem(null)
+          }}
+        />
+      )}
     </form>
   )
 }

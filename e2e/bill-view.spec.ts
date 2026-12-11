@@ -21,6 +21,7 @@ const active = billFrom(
       irn: 'a1b2c3d4e5',
       ack_no: '1123456789',
       ack_date: '2026-10-18T05:00:00Z',
+      signed_qr: 'eyJhbGciOiJSUzI1NiJ9.signed-qr-demo',
       cancel_deadline: '2026-10-19T05:00:00Z',
     },
     payments: [
@@ -50,25 +51,13 @@ test.describe('bill view (#9)', () => {
     mock.on('get', '/lookups/states', data.states)
   })
 
-  test('shows the bill and its server-allowed actions; prints and shares', async ({
+  test('shows the bill and its server-allowed actions; prints in the browser', async ({
     page,
     mock,
     signIn,
-    context,
   }) => {
     await signIn()
-    mock
-      .on('get', '/bills/{id}', active)
-      .on('get', '/bills/{id}/pdf', {
-        url: 'https://storage.mock/C-0418.pdf',
-        expires_at: '2026-10-18T10:00:00Z',
-      })
-      .on('post', '/bills/{id}/share', {
-        whatsapp_url: 'https://wa.me/919845012345?text=bill',
-        pdf_url: 'https://storage.mock/C-0418.pdf',
-      })
-    await context.route('https://storage.mock/**', (r) => r.fulfill({ body: '%PDF' }))
-    await context.route('https://wa.me/**', (r) => r.fulfill({ body: 'wa' }))
+    mock.on('get', '/bills/{id}', active).on('get', '/settings', data.settings)
     await page.goto('/bills/1052')
     await expect(page.getByRole('heading', { name: /Cash bill C\/26-27\/0418/ })).toBeVisible()
     await expect(page.getByText('Part paid')).toBeVisible()
@@ -77,17 +66,31 @@ test.describe('bill view (#9)', () => {
     await expect(page.getByRole('table', { name: 'Bill lines' })).toContainText('1.5 ton')
     await expect(page.getByRole('region', { name: 'Totals' })).toContainText('Balance due')
 
-    let popup = page.waitForEvent('popup')
+    // Print opens the browser's print dialog on the printable layout: no server call.
+    await page.evaluate(() => {
+      const w = window as unknown as { printed: number }
+      w.printed = 0
+      window.print = () => void w.printed++
+    })
     await page.getByRole('button', { name: 'Print', exact: true }).click()
-    expect((await popup).url()).toBe('https://storage.mock/C-0418.pdf')
-    popup = page.waitForEvent('popup')
-    await page.getByRole('button', { name: 'Share' }).click()
-    expect((await popup).url()).toContain('https://wa.me/919845012345')
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed))
+      .toBe(1)
+    const sheet = page.locator('[aria-label="Printable invoice"]')
+    await expect(sheet).toContainText('CASH MEMO')
+    await expect(sheet).toContainText('Original for recipient')
+    await page.getByRole('button', { name: 'Print options' }).click()
+    await page.getByRole('menuitem', { name: 'Duplicate for transporter' }).click()
+    await expect(sheet).toContainText('Duplicate for transporter')
+    // The e-invoice QR is drawn in the browser from the signed QR string.
+    await expect(sheet.locator('svg[aria-label="QR code"]')).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Share' })).toHaveCount(0)
 
     await page.getByRole('tab', { name: 'Payments (1)' }).click()
     await expect(page.getByText('R/26-27/0102')).toBeVisible()
     await page.getByRole('tab', { name: 'E-invoice' }).click()
-    await expect(page.getByText('a1b2c3d4e5')).toBeVisible()
+    // (The printed sheet, hidden on screen, also carries the IRN.)
+    await expect(page.getByText('a1b2c3d4e5').filter({ visible: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Cancel IRN' })).toBeVisible()
   })
 

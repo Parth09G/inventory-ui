@@ -13,6 +13,8 @@ type Props = {
   value: Item | undefined
   onChange: (item: Item) => void
   disabled?: boolean
+  /** Offer "+ New item" for the typed text (purchase entry): the caller creates it. */
+  onCreateNew?: (name: string) => void
 }
 
 /** Item search by name, category or attribute, with stock at every location (FR-BL-02, FR-BL-03). */
@@ -39,7 +41,23 @@ export const ItemPicker = forwardRef<HTMLInputElement, Props>(function ItemPicke
       loading={results.isFetching || term !== q.trim()}
       getKey={(i) => i.id}
       onSelect={p.onChange}
-      emptyText="No items match. Check the spelling or add the item in Inventory."
+      extras={
+        // Only once the search has answered, so a quick Enter still picks a match.
+        p.onCreateNew && q.trim() && term === q.trim() && !results.isFetching
+          ? [
+              {
+                key: 'new',
+                label: <>+ New item “{q.trim()}”</>,
+                onSelect: () => p.onCreateNew!(q.trim()),
+              },
+            ]
+          : undefined
+      }
+      emptyText={
+        p.onCreateNew
+          ? 'No items match. Add it as a new item below.'
+          : 'No items match. Check the spelling or add the item in Inventory.'
+      }
       renderOption={(i) => (
         <div className="grid gap-0.5">
           <div className="flex items-center justify-between gap-2">

@@ -1,4 +1,4 @@
-/** Saves a fetched file (for endpoints that return the file itself, not a signed link). */
+/** Saves a fetched file in the browser (nothing is stored on the server). */
 export function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -10,7 +10,8 @@ export function saveBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-/** Opens a short-lived signed Storage link straight away; never stored (D-22). */
-export function openSignedUrl(url: string) {
-  window.open(url, '_blank', 'noopener')
+/** The file name from a Content-Disposition header, or the fallback. */
+export function filenameFrom(response: Response, fallback: string) {
+  const m = /filename="?([^";]+)"?/i.exec(response.headers.get('Content-Disposition') ?? '')
+  return m?.[1] ?? fallback
 }

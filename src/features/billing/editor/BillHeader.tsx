@@ -7,6 +7,7 @@ import { PartyPicker } from '@/components/shared/inputs/PartyPicker'
 import { StateSelect } from '@/components/shared/inputs/StateSelect'
 import { Balance, Code, Money } from '@/components/shared/values'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { partyQuery } from '@/features/parties/api'
 import type { BillFormValues } from '../bill-form'
 
@@ -106,6 +107,16 @@ export function BillHeader({
               <Input type="tel" inputMode="tel" {...form.register('customer.mobile')} />
             </Field>
           </div>
+        )}
+        {(c.mode === 'party' || c.mode === 'walk_in') && (
+          // Filled from the party; editing it changes this bill only, not the party.
+          <Field label="Customer address (printed on the bill)">
+            <Textarea
+              rows={2}
+              disabled={readOnlyCustomer}
+              {...form.register('customer.billing_address')}
+            />
+          </Field>
         )}
         {c.mode === 'party' && !!party?.sites?.length && (
           <Field label="Deliver to site">
